@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Нерухомість Еліт | Агентство преміум-класу</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary-color: #1a2533; 
+            --accent-color: #c9a35e;  
+            --light-bg: #f8f9fa;
+            --text-color: #333;
+            --heart-color: #e74c3c;
+            --font-heading: 'Montserrat', sans-serif;
+            --font-body: 'Roboto', sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body { font-family: var(--font-body); background-color: var(--light-bg); color: var(--text-color); line-height: 1.6; }
+        
+        header { background-color: var(--primary-color); color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; position: sticky; top:0; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+        .logo { font-size: 1.5rem; font-weight: 800; letter-spacing: 1px; }
+        .logo span { color: var(--accent-color); }
+
+        .hero-banner {
+            background: linear-gradient(rgba(26, 37, 51, 0.7), rgba(26, 37, 51, 0.7)), 
+                        url('https://images.unsplash.com/photo-1600585154340-be6161a56a0c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80');
+            background-size: cover; background-position: center; height: 400px;
+            display: flex; align-items: center; justify-content: center; text-align: center; color: white; padding: 20px;
+        }
+
+        .container { max-width: 1200px; margin: 40px auto; padding: 0 20px; }
+        
+        .filters-container { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); margin-bottom: 30px; }
+        .filters { display: flex; flex-wrap: wrap; gap: 15px; }
+        .form-group { display: flex; flex-direction: column; flex: 1; min-width: 150px; }
+        .form-group label { font-size: 0.8rem; margin-bottom: 5px; font-weight: 600; }
+        .form-group input, .form-group select { padding: 10px; border: 1px solid #ddd; border-radius: 6px; }
+
+        .main-content { display: flex; flex-direction: column; gap: 30px; }
+        #map { height: 450px; width: 100%; border-radius: 12px; z-index: 1; border: 2px solid white; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        
+        .catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 25px; }
+        
+        /* Card Styles */
+        .card { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.05); display: flex; flex-direction: column; transition: 0.3s; position: relative; }
+        .card:hover { transform: translateY(-7px); }
+        .card-img-container { position: relative; height: 200px; }
+        .card-img { width: 100%; height: 100%; object-fit: cover; }
+        
+        /* Favorite Button */
+        .fav-btn {
+            position: absolute; top: 15px; right: 15px; background: rgba(255,255,255,0.9);
+            border: none; width: 35px; height: 35px; border-radius: 50%;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem; transition: 0.3s; z-index: 10; color: #ccc;
+        }
+        .fav-btn.active { color: var(--heart-color); }
+        .fav-btn:hover { transform: scale(1.1); background: white; }
+
+        .card-type-badge { position: absolute; top: 15px; left: 15px; background: var(--accent-color); color: white; padding: 5px 12px; border-radius: 20px; font-size: 0.7rem; font-weight: bold; }
+        .card-body { padding: 20px; flex-grow: 1; display: flex; flex-direction: column; }
+        .card-price { font-size: 1.3rem; font-weight: 800; color: var(--primary-color); margin-top: 10px; }
+
+        /* Modal */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: none; justify-content: center; align-items: center; z-index: 2000; padding: 20px; }
+        .modal-content { background: white; padding: 30px; border-radius: 15px; max-width: 450px; width: 100%; position: relative; }
+        .close-modal { position: absolute; top: 15px; right: 20px; font-size: 1.5rem; cursor: pointer; color: #999; }
+        .modal-form { display: flex; flex-direction: column; gap: 15px; margin-top: 20px; }
+        .modal-form input { padding: 12px; border: 1px solid #ddd; border-radius: 8px; }
+
+        .btn { padding: 12px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn-primary { background: var(--primary-color); color: white; }
+        .btn-accent { background: var(--accent-color); color: white; }
+
+        /* Leaflet Popup Style */
+        .leaflet-popup-content-wrapper { border-radius: 8px; padding: 0; overflow: hidden; }
+        .leaflet-popup-content { margin: 0; width: 200px !important; }
+        .map-popup-img { width: 100%; height: 100px; object-fit: cover; }
+        .map-popup-body { padding: 10px; }
+        .map-popup-body h4 { margin: 0 0 5px 0; font-size: 0.9rem; }
+        .map-popup-price { color: var(--accent-color); font-weight: bold; font-size: 0.85rem; }
+
+        footer { background: var(--primary-color); color: white; text-align: center; padding: 40px 20px; margin-top: 60px; }
+
+        @media (min-width: 992px) {
+            .main-content { flex-direction: row-reverse; }
+            .catalog-section { flex: 3; }
+            .map-section { flex: 2; position: sticky; top: 90px; height: fit-content; }
+            #map { height: 600px; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">Нерухомість<span>Еліт</span></div>
+        <nav><a href="tel:+380441234567" style="color: white; text-decoration: none; font-weight: 600;">📞 +380 44 123 4567</a></nav>
+    </header>
+
+    <section class="hero-banner">
+        <div class="hero-content">
+            <h1>Ваш дім чекає на вас</h1>
+            <p>Вишукані об'єкти з детальною мапою та фото</p>
+        </div>
+    </section>
+
+    <div class="container" id="catalog-start">
+        <div class="filters-container">
+            <div class="filters">
+                <div class="form-group">
+                    <label>Локація</label>
+                    <input type="text" id="locationInput" placeholder="Район...">
+                </div>
+                <div class="form-group">
+                    <label>Тип</label>
+                    <select id="typeInput">
+                        <option value="all">Всі типи</option>
+                        <option value="flat">Квартири</option>
+                        <option value="house">Будинки</option>
+                        <option value="commercial">Комерція</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Макс. ціна ($)</label>
+                    <input type="number" id="priceMax" placeholder="До">
+                </div>
+            </div>
+            <div style="margin-top: 15px; display: flex; gap: 10px;">
+                <button class="btn btn-primary" onclick="applyFilters()">Пошук</button>
+                <button class="btn" style="background:#e0e0e0" onclick="resetFilters()">Скинути</button>
+                <button class="btn" style="background:#fff; border:1px solid #ddd" onclick="showFavorites()">❤️ Обране</button>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="map-section"><div id="map"></div></div>
+            <div class="catalog-section">
+                <h2 style="margin-bottom: 20px;">Результати: <span id="countDisplay" style="color: var(--accent-color)">0</span></h2>
+                <div id="catalog" class="catalog"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="contactModal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal()">&times;</span>
+            <h3 id="modalTitle">Замовити дзвінок</h3>
+            <form class="modal-form" id="leadForm" onsubmit="sendLead(event)">
+                <input type="hidden" id="selectedProperty">
+                <input type="text" id="userName" placeholder="Ваше ім'я" required>
+                <input type="tel" id="userPhone" placeholder="+380..." required>
+                <button type="submit" class="btn btn-accent">Надіслати</button>
+            </form>
+        </div>
+    </div>
+
+    <footer><p>&copy; 2026 "Нерухомість Еліт".</p></footer>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // БАЗА ДАНИХ (30 ОБ'ЄКТІВ)
+        const allProperties = [
+            // КВАРТИРИ (1-10)
+            { id: 1, type: 'flat', typeName: 'Квартира', name: 'Видова квартира на Печерську', price: 250000, area: 85, location: 'Київ, Печерськ, бул. Лесі Українки', description: 'Панорамні вікна, дизайнерський ремонт.', photo: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=600', lat: 50.4261, lng: 30.5383 },
+            { id: 2, type: 'flat', typeName: 'Квартира', name: 'Затишна 2-к на Подолі', price: 120000, area: 60, location: 'Київ, вул. Сагайдачного', description: 'Історичний центр, високі стелі.', photo: 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=600', lat: 50.4590, lng: 30.5120 },
+            { id: 3, type: 'flat', typeName: 'Квартира', name: 'Лофт біля метро Оболонь', price: 95000, area: 55, location: 'Київ, пр-т Оболонський', description: 'Стильний лофт в новобудові.', photo: 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=600', lat: 50.5080, lng: 30.4980 },
+            { id: 4, type: 'flat', typeName: 'Квартира', name: 'ЖК Signature Апартаменти', price: 550000, area: 150, location: 'Київ, вул. Мечникова', description: 'Преміум-клас, власна тераса.', photo: 'https://images.unsplash.com/photo-1512918728675-ed5a9ecdebfd?w=600', lat: 50.4375, lng: 30.5320 },
+            { id: 5, type: 'flat', typeName: 'Квартира', name: 'Простора 3-к, Голосієво', price: 180000, area: 110, location: 'Київ, вул. Ломоносова', description: 'Поруч парк, розвинена інфраструктура.', photo: 'https://images.unsplash.com/photo-1560185127-6ed189bf02f4?w=600', lat: 50.3850, lng: 30.4750 },
+            { id: 6, type: 'flat', typeName: 'Квартира', name: 'Студія в центрі', price: 75000, area: 35, location: 'Київ, вул. Володимирська', description: 'Ідеально під інвестицію.', photo: 'https://images.unsplash.com/photo-1536376072261-38c75010e6c9?w=600', lat: 50.4450, lng: 30.5150 },
+            { id: 7, type: 'flat', typeName: 'Квартира', name: 'Пентхаус на Лівобережній', price: 320000, area: 180, location: 'Київ, вул. Окіпної', description: 'Вид на Дніпро, два рівні.', photo: 'https://images.unsplash.com/photo-1630699144867-37acec97df5a?w=600', lat: 50.4520, lng: 30.5950 },
+            { id: 8, type: 'flat', typeName: 'Квартира', name: 'ЖК Файна Таун 2-к', price: 145000, area: 70, location: 'Київ, вул. Салютна', description: 'Сучасний квартал закритого типу.', photo: 'https://images.unsplash.com/photo-1527030280862-64139fba04ca?w=600', lat: 50.4680, lng: 30.4050 },
+            { id: 9, type: 'flat', typeName: 'Квартира', name: 'Апартаменти біля Ботсаду', price: 210000, area: 90, location: 'Київ, вул. Звіринецька', description: 'Тихий район, елітний будинок.', photo: 'https://images.unsplash.com/photo-1515263487990-61b07816b324?w=600', lat: 50.4150, lng: 30.5550 },
+            { id: 10, type: 'flat', typeName: 'Квартира', name: '1-к на Дарниці', price: 45000, area: 40, location: 'Київ, вул. Будівельників', description: 'Зручна розв\'язка, житловий стан.', photo: 'https://images.unsplash.com/photo-1493809842364-78817add7ffb?w=600', lat: 50.4550, lng: 30.6150 },
+
+            // БУДИНКИ (11-20)
+            { id: 11, type: 'house', typeName: 'Будинок', name: 'Котедж в Конча-Заспі', price: 850000, area: 350, location: 'Конча-Заспа', description: 'Басейн, вихід до води.', photo: 'https://images.unsplash.com/photo-1613490493576-7fde63acd811?w=600', lat: 50.2850, lng: 30.5650 },
+            { id: 12, type: 'house', typeName: 'Будинок', name: 'Будинок у Ворзелі', price: 160000, area: 180, location: 'Ворзель', description: 'Поруч ліс, чисте повітря.', photo: 'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?w=600', lat: 50.5550, lng: 30.1550 },
+            { id: 13, type: 'house', typeName: 'Будинок', name: 'Таунхаус Жуляни', price: 135000, area: 120, location: 'Київ, Жуляни', description: 'Власний дворик, парковка.', photo: 'https://images.unsplash.com/photo-1568605114967-8130f3a36994?w=600', lat: 50.3950, lng: 30.4450 },
+            { id: 14, type: 'house', typeName: 'Будинок', name: 'Маєток в Лісниках', price: 1200000, area: 500, location: 'Лісники', description: 'Ділянка 50 соток, тенісний корт.', photo: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=600', lat: 50.3150, lng: 30.5150 },
+            { id: 15, type: 'house', typeName: 'Будинок', name: 'Еко-будинок Вишенки', price: 220000, area: 200, location: 'с. Вишенки', description: 'Натуральний брус, біля Дніпра.', photo: 'https://images.unsplash.com/photo-1570129477492-45c003edd2be?w=600', lat: 50.3350, lng: 30.6850 },
+            { id: 16, type: 'house', typeName: 'Будинок', name: 'Дача на Осокорках', price: 80000, area: 90, location: 'Київ, Осокорки', description: 'Сад, озеро, 10 хв до метро.', photo: 'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=600', lat: 50.3650, lng: 30.6150 },
+            { id: 17, type: 'house', typeName: 'Будинок', name: 'Scandi House Білогородка', price: 310000, area: 220, location: 'Білогородка', description: 'Мінімалізм, панорамні вікна.', photo: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=600', lat: 50.3950, lng: 30.2250 },
+            { id: 18, type: 'house', typeName: 'Будинок', name: 'Котедж у Бучі', price: 195000, area: 160, location: 'Буча', description: 'Лісова частина міста.', photo: 'https://images.unsplash.com/photo-1605276374104-dee2a0ed3cd6?w=600', lat: 50.5450, lng: 30.2150 },
+            { id: 19, type: 'house', typeName: 'Будинок', name: 'Резиденція в Козині', price: 1500000, area: 600, location: 'Козин', description: 'Власний причал, SPA-центр.', photo: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=600', lat: 50.2150, lng: 30.6650 },
+            { id: 20, type: 'house', typeName: 'Будинок', name: 'Будинок Гатне', price: 60000, area: 150, location: 'Гатне', description: 'Під чистову обробку.', photo: 'https://images.unsplash.com/photo-1464146072230-91cabc968266?w=600', lat: 50.3550, lng: 30.3950 },
+
+            // КОМЕРЦІЯ (21-30)
+            { id: 21, type: 'commercial', typeName: 'Комерція', name: 'Офіс у БЦ Парус', price: 900000, area: 300, location: 'Київ, Печерськ', description: 'Клас А, центр міста.', photo: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=600', lat: 50.4380, lng: 30.5330 },
+            { id: 22, type: 'commercial', typeName: 'Комерція', name: 'Ресторан на Подолі', price: 450000, area: 200, location: 'Контрактова пл.', description: 'Фасадний вхід, високий трафік.', photo: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=600', lat: 50.4640, lng: 30.5180 },
+            { id: 23, type: 'commercial', typeName: 'Комерція', name: 'Склад Кільцева', price: 1100000, area: 2000, location: 'Окружна дорога', description: 'Рампа, високі стелі.', photo: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=600', lat: 50.3880, lng: 30.3880 },
+            { id: 24, type: 'commercial', typeName: 'Комерція', name: 'Бутік Хрещатик', price: 350000, area: 80, location: 'вул. Хрещатик', description: 'Червона лінія, вітрини.', photo: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=600', lat: 50.4480, lng: 30.5220 },
+            { id: 25, type: 'commercial', typeName: 'Комерція', name: 'Коворкінг Центр', price: 600000, area: 400, location: 'м. Олімпійська', description: 'Готовий орендний бізнес.', photo: 'https://images.unsplash.com/photo-1527192491265-7e15c55b1ed2?w=600', lat: 50.4320, lng: 30.5180 },
+            { id: 26, type: 'commercial', typeName: 'Комерція', name: 'Магазин Солом\'янка', price: 120000, area: 100, location: 'Повітрофлотський пр-т', description: 'Окремий вхід, 1 поверх.', photo: 'https://images.unsplash.com/photo-1604066867775-43f48e3957d8?w=600', lat: 50.4220, lng: 30.4680 },
+            { id: 27, type: 'commercial', typeName: 'Комерція', name: 'Loft Офіс Петрівка', price: 280000, area: 150, location: 'м. Почайна', description: 'Креативний простір.', photo: 'https://images.unsplash.com/photo-1524758631624-e2822e304c36?w=600', lat: 50.4820, lng: 30.4980 },
+            { id: 28, type: 'commercial', typeName: 'Комерція', name: 'Кав\'ярня Лісова', price: 30000, area: 20, location: 'м. Лісова', description: 'Висока окупність.', photo: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=600', lat: 50.4650, lng: 30.6450 },
+            { id: 29, type: 'commercial', typeName: 'Комерція', name: 'Клініка Оболонь', price: 500000, area: 180, location: 'Оболонська набережна', description: 'Спец. приміщення.', photo: 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=600', lat: 50.5020, lng: 30.5220 },
+            { id: 30, type: 'commercial', typeName: 'Комерція', name: 'Готель Житомирська тр.', price: 2500000, area: 1200, location: 'Київська обл.', description: '30 номерів, ресторан.', photo: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600', lat: 50.4520, lng: 30.2550 }
+        ];
+
+let map, markers = [];
+        let favorites = JSON.parse(localStorage.getItem('favProperties')) || [];
+
+        function initMap() {
+            map = L.map('map').setView([50.4501, 30.5234], 10);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        }
+
+        function toggleFavorite(id, btn) {
+            const index = favorites.indexOf(id);
+            if (index > -1) {
+                favorites.splice(index, 1);
+                btn.classList.remove('active');
+            } else {
+                favorites.push(id);
+                btn.classList.add('active');
+            }
+            localStorage.setItem('favProperties', JSON.stringify(favorites));
+        }
+
+        function renderProperties(data) {
+            const catalog = document.getElementById('catalog');
+            catalog.innerHTML = '';
+            document.getElementById('countDisplay').innerText = data.length;
+            
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+
+            data.forEach(item => {
+                const isFav = favorites.includes(item.id);
+                const card = `
+                    <div class="card">
+                        <button class="fav-btn ${isFav ? 'active' : ''}" onclick="toggleFavorite(${item.id}, this)">❤</button>
+                        <div class="card-img-container">
+                            <span class="card-type-badge">${item.typeName}</span>
+                            <img src="${item.photo}" class="card-img">
+                        </div>
+                        <div class="card-body">
+                            <h3>${item.name}</h3>
+                            <div class="card-price">$ ${item.price.toLocaleString()}</div>
+                            <p style="font-size:0.85rem; margin-top:10px">${item.location}</p>
+                            <button class="btn btn-accent" style="margin-top:auto" onclick="openModal('${item.name}')">Зателефонувати</button>
+                        </div>
+                    </div>
+                `;
+                catalog.insertAdjacentHTML('beforeend', card);
+
+                // Розширений Popup з фото для мапи
+                const popupContent = `
+                    <img src="${item.photo}" class="map-popup-img">
+                    <div class="map-popup-body">
+                        <h4>${item.name}</h4>
+                        <div class="map-popup-price">$ ${item.price.toLocaleString()}</div>
+                    </div>
+                `;
+
+                const marker = L.marker([item.lat, item.lng]).addTo(map).bindPopup(popupContent);
+                markers.push(marker);
+            });
+
+            if (markers.length > 0) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.1));
+        }
+
+        function showFavorites() {
+            const favItems = allProperties.filter(p => favorites.includes(p.id));
+            renderProperties(favItems);
+            if(favItems.length === 0) alert("У вас поки немає обраних об'єктів");
+        }
+
+        function applyFilters() {
+            const loc = document.getElementById('locationInput').value.toLowerCase();
+            const type = document.getElementById('typeInput').value;
+            const price = document.getElementById('priceMax').value;
+            const filtered = allProperties.filter(i => {
+                return i.location.toLowerCase().includes(loc) && 
+                       (type === 'all' || i.type === type) &&
+                       (!price || i.price <= price);
+            });
+            renderProperties(filtered);
+        }
+
+        function resetFilters() {
+            document.getElementById('locationInput').value = '';
+            document.getElementById('typeInput').value = 'all';
+            document.getElementById('priceMax').value = '';
+            renderProperties(allProperties);
+        }
+
+        function openModal(name) {
+            document.getElementById('contactModal').style.display = 'flex';
+            document.getElementById('modalTitle').innerText = "Об'єкт: " + name;
+        }
+
+        function closeModal() { document.getElementById('contactModal').style.display = 'none'; }
+        function sendLead(e) { e.preventDefault(); alert("Заявка надіслана!"); closeModal(); }
+
+        window.onload = () => { initMap(); renderProperties(allProperties); };
+    </script>
+</body>
+</html>
